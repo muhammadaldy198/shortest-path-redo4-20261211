@@ -13,6 +13,10 @@ import os
 import sys
 from heapq import heappop, heappush
 
+# Tier thresholds, tuned by paired duels on this machine (see evidence):
+# Dial wins only with few sources and tiny weights; epoch reuse wins
+# only when many distinct sources would otherwise reallocate dist.
+
 
 def _solve(data):
     # ponytail: tuple heap + Dial/epoch tiers; upgrade only if a tier loses a paired duel
@@ -36,6 +40,7 @@ def _solve(data):
         s = data[p + 2 * i]
         t = data[p + 2 * i + 1]
         if s == t:
+            # Zero-length path always wins, even with a self-loop present.
             ans[i] = 0
         else:
             d = by.get(s)
@@ -48,6 +53,7 @@ def _solve(data):
                 else:
                     lst.append(i)
     if not by or m == 0:
+        # No edges (or only s == t queries): remaining answers stay -1.
         return ans
     use_dial = maxw <= 64 and len(by) <= 4  # Dial only pays off where weights tie often
     use_epoch = not use_dial and len(by) > 4
@@ -97,6 +103,7 @@ def _solve(data):
                     if not remaining:
                         break
                 for v, w in adj[u]:
+                    # Parallel edges both reach this loop; the smallest wins.
                     nd = d + w
                     dv = dist[v]
                     if dv is None or nd < dv:
@@ -119,6 +126,7 @@ def _solve(data):
                     if not remaining:
                         break
                 for v, w in adj[u]:
+                    # Parallel edges both reach this loop; the smallest wins.
                     nd = d + w
                     if stamp[v] != epoch or nd < dist[v]:
                         stamp[v] = epoch
@@ -140,6 +148,7 @@ def _solve(data):
                     if not remaining:
                         break
                 for v, w in adj[u]:
+                    # Parallel edges both reach this loop; the smallest wins.
                     nd = d + w
                     dv = dist[v]
                     if dv is None or nd < dv:
@@ -149,6 +158,7 @@ def _solve(data):
 
 
 def solve_text(text):
+    # Test entry point: same integer scan the file path uses.
     return _solve(list(map(int, text.encode().split())))
 
 
@@ -165,6 +175,7 @@ def _paths():
             break
     if name is None:
         name = sorted(os.listdir(in_dir))[0]
+    # The output name mirrors the input id: "<id>.in" becomes "<id>.out".
     return (
         os.path.join(in_dir, name),
         os.path.join(out_dir, os.path.splitext(name)[0] + ".out"),
@@ -172,6 +183,10 @@ def _paths():
 
 
 def main():
+    # File contract (RULES): read the only case in /input, write /output.
+    # stdin is closed in grading, so stdout answers would be lost.
+    # gc stays off for the bulk allocations; teardown is skipped with
+    # os._exit only after the payload write below has completed.
     import gc
 
     gc.disable()
@@ -180,6 +195,7 @@ def main():
         raw = f.read()
     ans = _solve(list(map(int, raw.split())))
     payload = ("\n".join(map(str, ans)) + ("\n" if ans else "")).encode()
+    # One answer per line, in query order; no extra header line.
     fd = os.open(out_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o666)
     try:
         view = memoryview(payload)
