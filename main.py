@@ -1,0 +1,172 @@
+import os, sys
+from heapq import heappop, heappush
+
+
+def _solve(data):
+    n, m, q = data[0], data[1], data[2]
+    ans = [-1] * q
+    if q == 0:
+        return ans
+    p = 3
+    adj = [[] for _ in range(n)]
+    maxw = 0
+    for _ in range(m):
+        u = data[p]
+        w = data[p + 2]
+        adj[u].append((data[p + 1], w))
+        if w > maxw:
+            maxw = w
+        p += 3
+    by = {}
+    for i in range(q):
+        s = data[p + 2 * i]
+        t = data[p + 2 * i + 1]
+        if s == t:
+            ans[i] = 0
+        else:
+            d = by.get(s)
+            if d is None:
+                by[s] = {t: [i]}
+            else:
+                lst = d.get(t)
+                if lst is None:
+                    d[t] = [i]
+                else:
+                    lst.append(i)
+    if not by or m == 0:
+        return ans
+    use_dial = maxw <= 64 and len(by) <= 4
+    use_epoch = not use_dial and len(by) > 4
+    if use_epoch:
+        dist = [0] * n
+        stamp = [0] * n
+        epoch = 0
+    else:
+        dist = None
+        stamp = None
+        epoch = 0
+    for s, targets in by.items():
+        remaining = len(targets)
+        if use_epoch:
+            epoch += 1
+            dist[s] = 0
+            stamp[s] = epoch
+        else:
+            dist = [None] * n
+            dist[s] = 0
+        if use_dial:
+            size = maxw + 1
+            buckets = [[] for _ in range(size)]
+            buckets[0].append(s)
+            queued = 1
+            cur = 0
+            settled = bytearray(n)
+            tget = targets.get
+            while queued and remaining:
+                b = buckets[cur % size]
+                if not b:
+                    cur += 1
+                    continue
+                u = b.pop()
+                queued -= 1
+                if settled[u]:
+                    continue
+                settled[u] = 1
+                d = dist[u]
+                hit = tget(u)
+                if hit is not None:
+                    del targets[u]
+                    for i in hit:
+                        ans[i] = d
+                    remaining -= 1
+                    if not remaining:
+                        break
+                for v, w in adj[u]:
+                    nd = d + w
+                    dv = dist[v]
+                    if dv is None or nd < dv:
+                        dist[v] = nd
+                        buckets[nd % size].append(v)
+                        queued += 1
+        elif use_epoch:
+            h = [(0, s)]
+            tget = targets.get
+            while h and remaining:
+                d, u = heappop(h)
+                if stamp[u] != epoch or dist[u] != d:
+                    continue
+                hit = tget(u)
+                if hit is not None:
+                    del targets[u]
+                    for i in hit:
+                        ans[i] = d
+                    remaining -= 1
+                    if not remaining:
+                        break
+                for v, w in adj[u]:
+                    nd = d + w
+                    if stamp[v] != epoch or nd < dist[v]:
+                        stamp[v] = epoch
+                        dist[v] = nd
+                        heappush(h, (nd, v))
+        else:
+            h = [(0, s)]
+            tget = targets.get
+            while h and remaining:
+                d, u = heappop(h)
+                if dist[u] != d:
+                    continue
+                hit = tget(u)
+                if hit is not None:
+                    del targets[u]
+                    for i in hit:
+                        ans[i] = d
+                    remaining -= 1
+                    if not remaining:
+                        break
+                for v, w in adj[u]:
+                    nd = d + w
+                    dv = dist[v]
+                    if dv is None or nd < dv:
+                        dist[v] = nd
+                        heappush(h, (nd, v))
+    return ans
+
+
+def solve_text(text):
+    return _solve(list(map(int, text.encode().split())))
+
+
+def main():
+    import gc
+    gc.disable()
+    a = sys.argv
+    if len(a) >= 3:
+        ip, op = a[1], a[2]
+    else:
+        d = os.environ.get("MAKEFUN_INPUT_DIR") or "/input"
+        o = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
+        name = None
+        for e in sorted(os.listdir(d)):
+            if e.endswith(".in"):
+                name = e
+                break
+        if name is None:
+            name = sorted(os.listdir(d))[0]
+        ip = os.path.join(d, name)
+        op = os.path.join(o, os.path.splitext(name)[0] + ".out")
+    data = list(map(int, open(ip, "rb").read().split()))
+    ans = _solve(data)
+    payload = ("\n".join(map(str, ans)) + ("\n" if ans else "")).encode()
+    fd = os.open(op, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o666)
+    try:
+        view = memoryview(payload)
+        while view:
+            view = view[os.write(fd, view):]
+    finally:
+        os.close(fd)
+    os._exit(0)
+
+
+if __name__ == "__main__":
+    main()
