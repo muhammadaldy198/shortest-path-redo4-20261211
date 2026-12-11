@@ -49,7 +49,7 @@ def _solve(data):
                     lst.append(i)
     if not by or m == 0:
         return ans
-    use_dial = maxw <= 64 and len(by) <= 4
+    use_dial = maxw <= 64 and len(by) <= 4  # Dial only pays off where weights tie often
     use_epoch = not use_dial and len(by) > 4
     if use_epoch:
         dist = [0] * n
@@ -59,6 +59,7 @@ def _solve(data):
         dist = None
         stamp = None
         epoch = 0
+    # Early stop: a source settles once every distinct target was answered.
     for s, targets in by.items():
         remaining = len(targets)
         if use_epoch:
