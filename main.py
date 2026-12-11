@@ -16,6 +16,8 @@ from heapq import heappop, heappush
 # Tier thresholds, tuned by paired duels on this machine (see evidence):
 # Dial wins only with few sources and tiny weights; epoch reuse wins
 # only when many distinct sources would otherwise reallocate dist.
+# The plain heap tier needs no array reuse at all for few sources.
+# Reach (RULES) bounds the total work, so per-source early stop suffices.
 
 
 def _solve(data):
@@ -194,6 +196,7 @@ def main():
     with open(in_path, "rb") as f:
         raw = f.read()
     ans = _solve(list(map(int, raw.split())))
+    # Answers are exact integers; str() of an int never uses float form.
     payload = ("\n".join(map(str, ans)) + ("\n" if ans else "")).encode()
     # One answer per line, in query order; no extra header line.
     fd = os.open(out_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o666)
