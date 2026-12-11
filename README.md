@@ -4,7 +4,17 @@
 [![rank](https://make.fun/badge/u-hamsyh-shortest-path-blitz-fastest-solver-wins-2c8a95d6/muhammadaldy198/shortest-path-redo4-20261211/rank.svg)](https://make.fun/bounty/u-hamsyh-shortest-path-blitz-fastest-solver-wins-2c8a95d6/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=u-hamsyh-shortest-path-blitz-fastest-solver-wins-2c8a95d6)
 [![reward](https://make.fun/badge/u-hamsyh-shortest-path-blitz-fastest-solver-wins-2c8a95d6/muhammadaldy198/shortest-path-redo4-20261211/reward.svg)](https://make.fun/bounty/u-hamsyh-shortest-path-blitz-fastest-solver-wins-2c8a95d6?utm_source=github&utm_medium=readme&utm_campaign=u-hamsyh-shortest-path-blitz-fastest-solver-wins-2c8a95d6)
 
-Exact single-source shortest paths for directed graphs with non-negative integer weights up to 10^12. Queries are grouped by source; each distinct source runs one Dijkstra with early stop once its targets settle. Graphs with few sources and max edge weight at most 64 use cyclic Dial buckets; many-source graphs reuse distance arrays via epoch stamps. s == t answers 0, unreachable answers -1, distances are exact Python integers past 2^53.
+Exact single-source shortest paths for directed graphs with non-negative
+integer weights up to 10^12. The solver groups queries by source, runs one
+Dijkstra per distinct source with early stop once that source's targets are
+settled, and answers 0 for s == t and -1 for unreachable targets. Distances
+are exact Python integers, so answers past 2^53 stay exact. General graphs
+use a tuple binary heap. Graphs with few sources and maximum edge weight at
+most 64 use Dial buckets, which is faster when weights are tiny and many
+edges tie. Many-source graphs reuse distance arrays through epoch stamps
+instead of reallocating them. Inputs parse with a single split-and-map
+pass, cyclic garbage collection is disabled for the bulk allocations, and
+the output payload is written with one positioned write loop before exiting.
 
 ## Run it
 
@@ -12,7 +22,9 @@ Exact single-source shortest paths for directed graphs with non-negative integer
 python3 main.py
 ```
 
-Reads the single case in /input/<id>.in, writes /output/<id>.out. Two path arguments override.
+It reads the single case in /input/<id>.in and writes /output/<id>.out.
+With two path arguments it reads and writes those paths instead, which the
+tests use.
 
 ## Test
 
@@ -20,7 +32,13 @@ Reads the single case in /input/<id>.in, writes /output/<id>.out. Two path argum
 python3 test_main.py
 ```
 
-Covers the public examples, empty graph, self-loops, parallel edges, zero cycles, huge weights, disconnected graphs, greedy traps, and randomized small graphs verified against an independent oracle.
+The tests cover the public example, an empty graph, s == t with a self-loop,
+unreachable targets, parallel edges with the lightest edge in each position,
+zero-weight edges and zero cycles, a longer path lighter than a shorter one,
+a lightest-first greedy trap, a node first reached by a heavier edge, exact
+answers at 10^9+1, 2^31 and past 2^53, repeated queries, determinism, the
+argv and env-dir file contracts, and random small graphs checked against an
+independent brute-force oracle.
 
 ---
 

@@ -1,4 +1,16 @@
-import os, sys
+"""Shortest paths: queries grouped by source, one Dijkstra per source.
+
+Directed edges, integer weights 0..10^12 (RULES). Zero weights and zero
+cycles allowed; parallel edges and self-loops allowed. s == t answers 0,
+unreachable answers -1. Distances are exact Python ints past 2^53.
+
+Few sources with max edge weight <= 64 use cyclic Dial buckets;
+many sources reuse dist/stamp arrays via epochs instead of reallocating.
+"""
+
+
+import os
+import sys
 from heapq import heappop, heappush
 
 
@@ -137,28 +149,35 @@ def solve_text(text):
     return _solve(list(map(int, text.encode().split())))
 
 
-def main():
-    import gc
-    gc.disable()
+def _paths():
     a = sys.argv
     if len(a) >= 3:
-        ip, op = a[1], a[2]
-    else:
-        d = os.environ.get("MAKEFUN_INPUT_DIR") or "/input"
-        o = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
-        name = None
-        for e in sorted(os.listdir(d)):
-            if e.endswith(".in"):
-                name = e
-                break
-        if name is None:
-            name = sorted(os.listdir(d))[0]
-        ip = os.path.join(d, name)
-        op = os.path.join(o, os.path.splitext(name)[0] + ".out")
-    data = list(map(int, open(ip, "rb").read().split()))
-    ans = _solve(data)
+        return a[1], a[2]
+    in_dir = os.environ.get("MAKEFUN_INPUT_DIR") or "/input"
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
+    name = None
+    for entry in sorted(os.listdir(in_dir)):
+        if entry.endswith(".in"):
+            name = entry
+            break
+    if name is None:
+        name = sorted(os.listdir(in_dir))[0]
+    return (
+        os.path.join(in_dir, name),
+        os.path.join(out_dir, os.path.splitext(name)[0] + ".out"),
+    )
+
+
+def main():
+    import gc
+
+    gc.disable()
+    in_path, out_path = _paths()
+    with open(in_path, "rb") as f:
+        raw = f.read()
+    ans = _solve(list(map(int, raw.split())))
     payload = ("\n".join(map(str, ans)) + ("\n" if ans else "")).encode()
-    fd = os.open(op, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o666)
+    fd = os.open(out_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o666)
     try:
         view = memoryview(payload)
         while view:
