@@ -15,7 +15,9 @@ from heapq import heappop, heappush
 
 
 def _solve(data):
+    # ponytail: tuple heap + Dial/epoch tiers; upgrade only if a tier loses a paired duel
     n, m, q = data[0], data[1], data[2]
+    # Exact ints throughout: hidden answers pass 2^53, floats would misprint them.
     ans = [-1] * q
     if q == 0:
         return ans
